@@ -57,3 +57,18 @@ export async function addSavedPlace(placeId) {
 export async function removeSavedPlace(placeId) {
   return apiRequest(`/saved-places/${placeId}`, { method: 'DELETE', requiresAuth: true });
 }
+
+export async function createPlace({ name, category, address, description = '', latitude, longitude }) {
+  const data = await apiRequest('/places', {
+    method: 'POST',
+    requiresAuth: true,
+    body: { name, category, address, description, latitude, longitude },
+  });
+  return normalizePlace(data.place);
+}
+
+export async function searchExternalPlaces({ query, lat, lng }) {
+  const params = new URLSearchParams({ q: query, lat: String(lat), lng: String(lng) });
+  const data = await apiRequest(`/places/search-external?${params.toString()}`, { requiresAuth: true });
+  return { results: data.results || [], fallbackNote: data.fallbackNote || '' };
+}

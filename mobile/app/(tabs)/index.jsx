@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ChevronDown, MapPin, Navigation, Search, Sparkles, TrendingUp, X } from 'lucide-react-native';
+import { ChevronDown, MapPin, Navigation, Plus, Search, Sparkles, TrendingUp, X } from 'lucide-react-native';
 import AppScreen from '../../components/common/AppScreen';
 import StateBanner from '../../components/common/StateBanner';
+import AddPlaceModal from '../../components/places/AddPlaceModal';
 import CategoryFilterBar from '../../components/places/CategoryFilterBar';
 import PlaceCard from '../../components/places/PlaceCard';
 import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '../../constants/colors';
@@ -39,6 +40,7 @@ export default function DiscoverScreen() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [locationModalVisible, setLocationModalVisible] = useState(false);
+  const [addPlaceVisible, setAddPlaceVisible] = useState(false);
   const [gpsNotice, setGpsNotice] = useState('');
 
   const firstName = user?.name?.trim().split(' ')[0] || 'Explorer';
@@ -117,15 +119,24 @@ export default function DiscoverScreen() {
         <View style={styles.headerBlock}>
           <Text style={TYPOGRAPHY.screenTitle}>{getTimeGreeting()}, {firstName}</Text>
 
-          <Pressable onPress={() => { setGpsNotice(''); setLocationModalVisible(true); }} style={({ pressed }) => [styles.locationPill, pressed && styles.pressed]}>
-            {locationMode === 'gps' ? (
-              <Navigation size={13} color={COLORS.accent} strokeWidth={2} />
-            ) : (
-              <MapPin size={14} color={COLORS.accent} strokeWidth={2} />
-            )}
-            <Text style={styles.locationText} numberOfLines={1}>{selectedLocation.label}</Text>
-            <ChevronDown size={14} color={COLORS.textSecondary} strokeWidth={2} />
-          </Pressable>
+          <View style={styles.headerActionsRow}>
+            <Pressable onPress={() => { setGpsNotice(''); setLocationModalVisible(true); }} style={({ pressed }) => [styles.locationPill, pressed && styles.pressed]}>
+              {locationMode === 'gps' ? (
+                <Navigation size={13} color={COLORS.accent} strokeWidth={2} />
+              ) : (
+                <MapPin size={14} color={COLORS.accent} strokeWidth={2} />
+              )}
+              <Text style={styles.locationText} numberOfLines={1}>
+                {isLocating ? 'Detecting your location...' : selectedLocation.label}
+              </Text>
+              <ChevronDown size={14} color={COLORS.textSecondary} strokeWidth={2} />
+            </Pressable>
+
+            <Pressable onPress={() => setAddPlaceVisible(true)} style={({ pressed }) => [styles.addLocalBtn, pressed && styles.pressed]}>
+              <Plus size={14} color={COLORS.accentText} strokeWidth={2.2} />
+              <Text style={styles.addLocalBtnText}>Add Place</Text>
+            </Pressable>
+          </View>
         </View>
 
         <View style={styles.searchBox}>
@@ -218,24 +229,28 @@ export default function DiscoverScreen() {
               </View>
 
               {filteredPlaces.length === 0 ? (
-                <StateBanner
-                  variant="empty"
-                  title={places.length === 0 ? 'No places within 20 km' : 'No matching places found'}
-                  message={
-                    places.length === 0
-                      ? 'Your current GPS location has no registered CrowdLens places yet. Load all places or pick a seeded area.'
-                      : 'Try clearing your search text or selecting another category.'
-                  }
-                  actionLabel={places.length === 0 ? 'Browse All Seeded Places' : 'Reset Filters'}
-                  onAction={() => {
-                    if (places.length === 0) {
-                      loadPlaces();
-                    } else {
-                      setSearchQuery('');
-                      setSelectedCategory('all');
+                <View style={styles.emptyStack}>
+                  <StateBanner
+                    variant="empty"
+                    title={places.length === 0 ? 'No CrowdLens places in your area yet' : 'No matching places found'}
+                    message={
+                      places.length === 0
+                        ? 'Find your locality gym, market, or cafe via OpenStreetMap or add it manually to start reporting.'
+                        : 'Try clearing your search text, or add this place to your locality.'
                     }
-                  }}
-                />
+                    actionLabel="Add Place in Your Area"
+                    onAction={() => setAddPlaceVisible(true)}
+                  />
+                  {places.length === 0 ? (
+                    <Pressable onPress={() => loadPlaces()} style={({ pressed }) => [styles.fallbackAllBtn, pressed && styles.pressed]}>
+                      <Text style={styles.fallbackAllText}>Or Browse All Demo Seeded Places</Text>
+                    </Pressable>
+                  ) : (
+                    <Pressable onPress={() => { setSearchQuery(''); setSelectedCategory('all'); }} style={({ pressed }) => [styles.fallbackAllBtn, pressed && styles.pressed]}>
+                      <Text style={styles.fallbackAllText}>Reset Search & Category Filters</Text>
+                    </Pressable>
+                  )}
+                </View>
               ) : (
                 <View style={styles.cardsColumn}>
                   {filteredPlaces.map((place) => (
@@ -302,6 +317,13 @@ export default function DiscoverScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      <AddPlaceModal
+        visible={addPlaceVisible}
+        onClose={() => setAddPlaceVisible(false)}
+        onPlaceAdded={(newPlace) => {
+          if (newPlace?.id) router.push(`/place/${newPlace.id}`);
+        }}
+      />
     </AppScreen>
   );
 }
@@ -309,8 +331,14 @@ export default function DiscoverScreen() {
 const styles = StyleSheet.create({
   scrollContent: { paddingBottom: SPACING.xl },
   headerBlock: { paddingHorizontal: SPACING.base, paddingTop: SPACING.md, paddingBottom: SPACING.md },
-  locationPill: { marginTop: 6, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5, backgroundColor: COLORS.accentLight, paddingHorizontal: 10, paddingVertical: 6, borderRadius: RADIUS.pill },
-  locationText: { fontSize: 13, fontWeight: '500', color: COLORS.accent, maxWidth: 230 },
+  headerActionsRow: { marginTop: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  locationPill: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: COLORS.accentLight, paddingHorizontal: 10, paddingVertical: 6, borderRadius: RADIUS.pill },
+  locationText: { flex: 1, fontSize: 13, fontWeight: '500', color: COLORS.accent },
+  addLocalBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: COLORS.accent, paddingHorizontal: 11, paddingVertical: 7, borderRadius: RADIUS.pill },
+  addLocalBtnText: { fontSize: 12, fontWeight: '600', color: COLORS.accentText },
+  emptyStack: { gap: SPACING.sm },
+  fallbackAllBtn: { alignItems: 'center', paddingVertical: 10 },
+  fallbackAllText: { fontSize: 13, fontWeight: '600', color: COLORS.accent },
   pressed: { opacity: 0.78 },
   searchBox: { marginHorizontal: SPACING.base, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md, paddingHorizontal: SPACING.md, height: 46 },
   searchInput: { flex: 1, fontSize: 14, color: COLORS.textPrimary },

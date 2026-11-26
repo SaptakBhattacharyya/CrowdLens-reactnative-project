@@ -1,42 +1,52 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { CheckCircle2, MapPin, Search, Send, X } from 'lucide-react-native';
+import { CheckCircle2, MapPin, Plus, Search, Send, X } from 'lucide-react-native';
 import AppScreen from '../../components/common/AppScreen';
 import StateBanner from '../../components/common/StateBanner';
+import AddPlaceModal from '../../components/places/AddPlaceModal';
 import { COLORS, CROWD_META, RADIUS, SPACING, TYPOGRAPHY } from '../../constants/colors';
-import { CROWD_LEVELS, WAIT_TIME_OPTIONS } from '../../constants/config';
+import { CROWD_LEVELS, PLACE_CATEGORIES, WAIT_TIME_OPTIONS } from '../../constants/config';
 import { useAppStore } from '../../store/appStore';
 import { getCategoryLabel } from '../../utils/crowdHelpers';
+
+const CUSTOM_CATEGORIES = PLACE_CATEGORIES.filter((c) => c.id !== 'all');
 
 export default function ReportScreen() {
   const router = useRouter();
   const places = useAppStore((state) => state.places);
+  const hasLoadedPlaces = useAppStore((state) => state.hasLoadedPlaces);
   const isLoadingPlaces = useAppStore((state) => state.isLoadingPlaces);
-  const loadPlaces = useAppStore((state) => state.loadPlaces);
+  const loadNearbyPlaces = useAppStore((state) => state.loadNearbyPlaces);
+  const selectedLocation = useAppStore((state) => state.selectedLocation);
+  const addPlace = useAppStore((state) => state.addPlace);
   const preselectedReportPlaceId = useAppStore((state) => state.preselectedReportPlaceId);
   const setPreselectedReportPlaceId = useAppStore((state) => state.setPreselectedReportPlaceId);
   const submitReport = useAppStore((state) => state.submitReport);
 
   const [placeQuery, setPlaceQuery] = useState('');
   const [selectedPlaceId, setSelectedPlaceId] = useState(preselectedReportPlaceId || places[0]?.id || null);
+  const [useCustomPlace, setUseCustomPlace] = useState(false);
+  const [customCategory, setCustomCategory] = useState('other');
   const [selectedCrowd, setSelectedCrowd] = useState(null);
   const [selectedWait, setSelectedWait] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedResult, setSubmittedResult] = useState(null);
+  const [addPlaceVisible, setAddPlaceVisible] = useState(false);
 
   useEffect(() => {
-    if (places.length === 0) loadPlaces();
-  }, [places.length, loadPlaces]);
+    if (!hasLoadedPlaces && !isLoadingPlaces) loadNearbyPlaces();
+  }, [hasLoadedPlaces, isLoadingPlaces, loadNearbyPlaces]);
 
   useEffect(() => {
-    if (!selectedPlaceId && places.length > 0) setSelectedPlaceId(places[0].id);
-  }, [places, selectedPlaceId]);
+    if (!selectedPlaceId && !useCustomPlace && places.length > 0) setSelectedPlaceId(places[0].id);
+  }, [places, selectedPlaceId, useCustomPlace]);
 
   useEffect(() => {
     if (preselectedReportPlaceId) {
       setSelectedPlaceId(preselectedReportPlaceId);
+      setUseCustomPlace(false);
       setSubmittedResult(null);
       setErrorMsg('');
     }
@@ -44,29 +54,51 @@ export default function ReportScreen() {
 
   const filteredPlaces = useMemo(() => {
     const query = placeQuery.trim().toLowerCase();
-    if (!query) return places.slice(0, 8);
+    if (!query) return places;
     return places.filter((p) => p.name.toLowerCase().includes(query) || p.address.toLowerCase().includes(query));
   }, [places, placeQuery]);
 
   const selectedPlace = useMemo(
-    () => places.find((p) => p.id === selectedPlaceId) || null,
-    [places, selectedPlaceId]
+    () => (useCustomPlace ? null : places.find((p) => p.id === selectedPlaceId) || null),
+    [places, selectedPlaceId, useCustomPlace]
+  );
+
+  const trimmedCustomName = placeQuery.trim();
+  const hasExactMatch = useMemo(
+    () => filteredPlaces.some((p) => p.name.toLowerCase() === trimmedCustomName.toLowerCase()),
+    [filteredPlaces, trimmedCustomName]
   );
 
   const handleSubmit = async () => {
     setErrorMsg('');
-    if (!selectedPlace) return setErrorMsg('Please select a place first.');
+    if (!useCustomPlace && !selectedPlace) return setErrorMsg('Select a place or type any place name above.');
+    if (useCustomPlace && trimmedCustomName.length < 2) return setErrorMsg('Enter at least 2 characters for the place name.');
     if (!selectedCrowd) return setErrorMsg('Select the current crowd level.');
     if (!selectedWait) return setErrorMsg('Select an estimated waiting time.');
 
     setIsSubmitting(true);
     try {
+      let targetPlaceId = selectedPlace?.id;
+      if (useCustomPlace) {
+        const created = await addPlace({
+          name: trimmedCustomName,
+          category: customCategory,
+          address: selectedLocation.label || 'Current locality',
+          latitude: selectedLocation.latitude,
+          longitude: selectedLocation.longitude,
+        });
+        targetPlaceId = created.id;
+      }
+
       const result = await submitReport({
-        placeId: selectedPlace.id,
+        placeId: targetPlaceId,
         crowdLevel: selectedCrowd.id,
         waitingTime: selectedWait.label,
       });
       setSubmittedResult(result);
+      setSelectedPlaceId(targetPlaceId);
+      setUseCustomPlace(false);
+      setPlaceQuery('');
       setSelectedCrowd(null);
       setSelectedWait(null);
     } catch (error) {
@@ -127,29 +159,54 @@ export default function ReportScreen() {
         ) : (
           <>
             <View style={styles.stepCard}>
-              <Text style={styles.stepTitle}>1. Select a place</Text>
+              <View style={styles.stepHeaderRow}>
+                <Text style={styles.stepTitleInline}>1. Select a place</Text>
+                <Pressable onPress={() => setAddPlaceVisible(true)} style={({ pressed }) => [styles.addPlaceBtn, pressed && styles.pressed]}>
+                  <Plus size={14} color={COLORS.accent} strokeWidth={2.2} />
+                  <Text style={styles.addPlaceText}>Add locality place</Text>
+                </Pressable>
+              </View>
 
               <View style={styles.searchBar}>
                 <Search size={16} color={COLORS.textSecondary} strokeWidth={2} />
                 <TextInput
                   style={styles.searchInput}
                   value={placeQuery}
-                  onChangeText={setPlaceQuery}
-                  placeholder="Filter places by name..."
+                  onChangeText={(text) => {
+                    setPlaceQuery(text);
+                    if (text.trim().length >= 2 && filteredPlaces.length === 0) setUseCustomPlace(true);
+                  }}
+                  placeholder="Search or type any random place name..."
                   placeholderTextColor={COLORS.textSecondary}
                 />
                 {placeQuery.length > 0 ? (
-                  <Pressable onPress={() => setPlaceQuery('')} hitSlop={8}>
+                  <Pressable onPress={() => { setPlaceQuery(''); setUseCustomPlace(false); }} hitSlop={8}>
                     <X size={15} color={COLORS.textSecondary} strokeWidth={2} />
                   </Pressable>
                 ) : null}
               </View>
 
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.placeChipsRow}>
+                {trimmedCustomName.length >= 2 && !hasExactMatch ? (
+                  <Pressable
+                    onPress={() => setUseCustomPlace(true)}
+                    style={[styles.placeChip, useCustomPlace && styles.placeChipActive]}
+                  >
+                    <Plus size={13} color={useCustomPlace ? COLORS.accentText : COLORS.accent} strokeWidth={2.2} />
+                    <Text style={[styles.placeChipText, useCustomPlace && styles.placeChipTextActive]} numberOfLines={1}>
+                      Report "{trimmedCustomName}"
+                    </Text>
+                  </Pressable>
+                ) : null}
+
                 {filteredPlaces.map((place) => {
-                  const isSelected = place.id === selectedPlaceId;
+                  const isSelected = !useCustomPlace && place.id === selectedPlaceId;
                   return (
-                    <Pressable key={place.id} onPress={() => setSelectedPlaceId(place.id)} style={[styles.placeChip, isSelected && styles.placeChipActive]}>
+                    <Pressable
+                      key={place.id}
+                      onPress={() => { setUseCustomPlace(false); setSelectedPlaceId(place.id); }}
+                      style={[styles.placeChip, isSelected && styles.placeChipActive]}
+                    >
                       <MapPin size={13} color={isSelected ? COLORS.accentText : COLORS.accent} strokeWidth={2} />
                       <Text style={[styles.placeChipText, isSelected && styles.placeChipTextActive]} numberOfLines={1}>
                         {place.name}
@@ -159,7 +216,27 @@ export default function ReportScreen() {
                 })}
               </ScrollView>
 
-              {selectedPlace ? (
+              {useCustomPlace && trimmedCustomName.length >= 2 ? (
+                <View style={styles.customCatBox}>
+                  <Text style={styles.customCatLabel}>
+                    Category for "{trimmedCustomName}" at {selectedLocation.label}:
+                  </Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.customCatRow}>
+                    {CUSTOM_CATEGORIES.map((cat) => {
+                      const active = customCategory === cat.id;
+                      return (
+                        <Pressable
+                          key={cat.id}
+                          onPress={() => setCustomCategory(cat.id)}
+                          style={[styles.customCatChip, active && styles.customCatChipActive]}
+                        >
+                          <Text style={[styles.customCatText, active && styles.customCatTextActive]}>{cat.label}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              ) : selectedPlace ? (
                 <Text style={styles.selectedPlaceMeta}>
                   Selected: {selectedPlace.name} ({getCategoryLabel(selectedPlace.category)})
                 </Text>
@@ -229,6 +306,17 @@ export default function ReportScreen() {
           </>
         )}
       </ScrollView>
+
+      <AddPlaceModal
+        visible={addPlaceVisible}
+        onClose={() => setAddPlaceVisible(false)}
+        onPlaceAdded={(newPlace) => {
+          if (newPlace?.id) {
+            setSelectedPlaceId(newPlace.id);
+            setErrorMsg('');
+          }
+        }}
+      />
     </AppScreen>
   );
 }
@@ -238,6 +326,10 @@ const styles = StyleSheet.create({
   header: { paddingTop: SPACING.xs },
   subtitle: { marginTop: 4, fontSize: 13, lineHeight: 18, color: COLORS.textSecondary },
   stepCard: { backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: COLORS.border, padding: SPACING.base },
+  stepHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACING.md, gap: SPACING.sm },
+  stepTitleInline: { ...TYPOGRAPHY.sectionTitle },
+  addPlaceBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: COLORS.accentLight, paddingHorizontal: 10, paddingVertical: 6, borderRadius: RADIUS.pill },
+  addPlaceText: { fontSize: 12, fontWeight: '600', color: COLORS.accent },
   stepTitle: { ...TYPOGRAPHY.sectionTitle, marginBottom: SPACING.md },
   searchBar: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, backgroundColor: COLORS.background, borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md, paddingHorizontal: SPACING.md, height: 42, marginBottom: SPACING.md },
   searchInput: { flex: 1, fontSize: 14, color: COLORS.textPrimary },
@@ -247,6 +339,13 @@ const styles = StyleSheet.create({
   placeChipText: { fontSize: 13, fontWeight: '500', color: COLORS.textPrimary },
   placeChipTextActive: { color: COLORS.accentText },
   selectedPlaceMeta: { marginTop: SPACING.sm, fontSize: 12, fontWeight: '500', color: COLORS.accent },
+  customCatBox: { marginTop: SPACING.md, paddingTop: SPACING.sm, borderTopWidth: 1, borderTopColor: COLORS.surfaceMuted },
+  customCatLabel: { fontSize: 12, fontWeight: '500', color: COLORS.accent, marginBottom: 6 },
+  customCatRow: { gap: SPACING.xs },
+  customCatChip: { borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.background, borderRadius: RADIUS.pill, paddingHorizontal: 10, paddingVertical: 5 },
+  customCatChipActive: { backgroundColor: COLORS.accent, borderColor: COLORS.accent },
+  customCatText: { fontSize: 12, fontWeight: '500', color: COLORS.textPrimary },
+  customCatTextActive: { color: COLORS.accentText },
   crowdGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   crowdOption: { width: '48.5%', borderWidth: 1.5, borderColor: COLORS.border, backgroundColor: COLORS.background, borderRadius: RADIUS.md, padding: SPACING.md },
   crowdOptionTop: { flexDirection: 'row', alignItems: 'center', gap: 7 },

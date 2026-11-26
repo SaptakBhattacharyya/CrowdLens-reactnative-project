@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowRight, Clock, LocateFixed, MapPin, Navigation, Plus, RefreshCw, X } from 'lucide-react-native';
 import CrowdBadge from '../../components/common/CrowdBadge';
+import AddPlaceModal from '../../components/places/AddPlaceModal';
 import CategoryFilterBar from '../../components/places/CategoryFilterBar';
 import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '../../constants/colors';
 import { subscribeToPlaceUpdates } from '../../services/socketService';
@@ -17,7 +18,8 @@ export default function MapScreen() {
   const mapRef = useRef(null);
 
   const places = useAppStore((state) => state.places);
-  const loadPlaces = useAppStore((state) => state.loadPlaces);
+  const hasLoadedPlaces = useAppStore((state) => state.hasLoadedPlaces);
+  const isLoadingPlaces = useAppStore((state) => state.isLoadingPlaces);
   const loadNearbyPlaces = useAppStore((state) => state.loadNearbyPlaces);
   const detectUserLocation = useAppStore((state) => state.detectUserLocation);
   const selectedLocation = useAppStore((state) => state.selectedLocation);
@@ -33,6 +35,8 @@ export default function MapScreen() {
   const [selectedPlaceId, setSelectedPlaceId] = useState(null);
   const [pendingRegion, setPendingRegion] = useState(null);
   const [isSearchingArea, setIsSearchingArea] = useState(false);
+  const [addPlaceVisible, setAddPlaceVisible] = useState(false);
+  const [droppedCoords, setDroppedCoords] = useState(null);
 
   useEffect(() => {
     if (!selectedPlaceId) return undefined;
@@ -42,8 +46,8 @@ export default function MapScreen() {
   }, [selectedPlaceId, applyRealtimePlaceUpdate]);
 
   useEffect(() => {
-    if (places.length === 0) loadPlaces();
-  }, [places.length, loadPlaces]);
+    if (!hasLoadedPlaces && !isLoadingPlaces) loadNearbyPlaces();
+  }, [hasLoadedPlaces, isLoadingPlaces, loadNearbyPlaces]);
 
   // Animate map whenever selectedLocation updates (e.g., GPS detected or area changed)
   useEffect(() => {
@@ -125,6 +129,10 @@ export default function MapScreen() {
           longitudeDelta: 0.035,
         }}
         onPress={() => setSelectedPlaceId(null)}
+        onLongPress={(e) => {
+          setDroppedCoords(e.nativeEvent.coordinate);
+          setAddPlaceVisible(true);
+        }}
         onRegionChangeComplete={(region) => {
           const movedKm = calculateDistanceKm(
             selectedLocation.latitude,
@@ -168,13 +176,18 @@ export default function MapScreen() {
             </Text>
           </View>
 
-          <Pressable onPress={handleRecenterOrLocate} style={({ pressed }) => [styles.recenterBtn, pressed && styles.pressed]} accessibilityLabel="Recenter or detect GPS location">
-            {isLocating ? (
-              <ActivityIndicator size="small" color={COLORS.accent} />
-            ) : (
-              <LocateFixed size={18} color={COLORS.textPrimary} strokeWidth={2} />
-            )}
-          </Pressable>
+          <View style={styles.mapBtnGroup}>
+            <Pressable onPress={() => setAddPlaceVisible(true)} style={({ pressed }) => [styles.addMapBtn, pressed && styles.pressed]} accessibilityLabel="Add place at location">
+              <Plus size={18} color={COLORS.accentText} strokeWidth={2.2} />
+            </Pressable>
+            <Pressable onPress={handleRecenterOrLocate} style={({ pressed }) => [styles.recenterBtn, pressed && styles.pressed]} accessibilityLabel="Recenter or detect GPS location">
+              {isLocating ? (
+                <ActivityIndicator size="small" color={COLORS.accent} />
+              ) : (
+                <LocateFixed size={18} color={COLORS.textPrimary} strokeWidth={2} />
+              )}
+            </Pressable>
+          </View>
         </View>
 
         <CategoryFilterBar
@@ -255,6 +268,22 @@ export default function MapScreen() {
           ))}
         </View>
       )}
+
+      <AddPlaceModal
+        visible={addPlaceVisible}
+        onClose={() => { setAddPlaceVisible(false); setDroppedCoords(null); }}
+        initialCoordinates={droppedCoords || (pendingRegion ? { latitude: pendingRegion.latitude, longitude: pendingRegion.longitude } : null)}
+        onPlaceAdded={(newPlace) => {
+          if (newPlace?.id) {
+            setSelectedCategory('all');
+            setSelectedPlaceId(newPlace.id);
+            mapRef.current?.animateToRegion(
+              { latitude: newPlace.latitude, longitude: newPlace.longitude, latitudeDelta: 0.015, longitudeDelta: 0.015 },
+              350
+            );
+          }
+        }}
+      />
     </View>
   );
 }
@@ -266,6 +295,8 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACING.base, marginBottom: SPACING.sm },
   areaPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.pill, paddingHorizontal: 12, paddingVertical: 8, maxWidth: '80%' },
   areaText: { fontSize: 13, fontWeight: '600', color: COLORS.textPrimary },
+  mapBtnGroup: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
+  addMapBtn: { width: 38, height: 38, borderRadius: RADIUS.pill, backgroundColor: COLORS.accent, alignItems: 'center', justifyContent: 'center' },
   recenterBtn: { width: 38, height: 38, borderRadius: RADIUS.pill, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.8 },
   categoryScroll: { paddingHorizontal: SPACING.base, paddingBottom: SPACING.xs },

@@ -13,7 +13,7 @@ export default function RootLayout() {
   const restoreSession = useAuthStore((state) => state.restoreSession);
   const loadPreferences = useAppStore((state) => state.loadPreferences);
   const detectUserLocation = useAppStore((state) => state.detectUserLocation);
-  const loadPlaces = useAppStore((state) => state.loadPlaces);
+  const loadNearbyPlaces = useAppStore((state) => state.loadNearbyPlaces);
   const loadSavedPlaces = useAppStore((state) => state.loadSavedPlaces);
 
   const segments = useSegments();
@@ -29,9 +29,9 @@ export default function RootLayout() {
     if (!isAuthenticated) return;
     loadSavedPlaces();
     detectUserLocation().then((res) => {
-      if (!res?.granted) loadPlaces();
+      if (!res?.granted) loadNearbyPlaces();
     });
-  }, [isAuthenticated, detectUserLocation, loadPlaces, loadSavedPlaces]);
+  }, [isAuthenticated, detectUserLocation, loadNearbyPlaces, loadSavedPlaces]);
 
   useEffect(() => {
     if (!navigationState?.key || isInitializing) return;

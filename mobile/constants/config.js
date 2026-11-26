@@ -26,7 +26,7 @@ const resolved = resolveBaseUrls();
 export const API_CONFIG = {
   baseUrl: resolved.baseUrl,
   socketUrl: resolved.socketUrl,
-  timeoutMs: 12000,
+  timeoutMs: 18000,
 };
 
 export const PLACE_CATEGORIES = [

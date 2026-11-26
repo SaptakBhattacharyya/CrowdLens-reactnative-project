@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { FALLBACK_MANUAL_LOCATIONS } from '../constants/config';
 import { requestAndGetCurrentLocation } from '../services/locationService';
-import { addSavedPlace, fetchNearbyPlaces, fetchPlaces, fetchSavedPlaces, removeSavedPlace } from '../services/placeService';
+import { addSavedPlace, createPlace, fetchNearbyPlaces, fetchPlaces, fetchSavedPlaces, removeSavedPlace } from '../services/placeService';
 import { fetchActivitySummary, submitCrowdReport } from '../services/reportService';
 import { useAuthStore } from './authStore';
 
@@ -11,6 +11,7 @@ const SELECTED_LOCATION_KEY = 'crowdlens_selected_location';
 
 export const useAppStore = create((set, get) => ({
   places: [],
+  hasLoadedPlaces: false,
   isLoadingPlaces: false,
   placesError: '',
 
@@ -107,23 +108,23 @@ export const useAppStore = create((set, get) => ({
     try {
       const { latitude, longitude } = get().selectedLocation;
       const places = await fetchPlaces({ lat: latitude, lng: longitude });
-      set({ places, isLoadingPlaces: false, placesError: '' });
+      set({ places, hasLoadedPlaces: true, isLoadingPlaces: false, placesError: '' });
     } catch (error) {
-      set({ isLoadingPlaces: false, placesError: error.message || 'Could not load places.' });
+      set({ hasLoadedPlaces: true, isLoadingPlaces: false, placesError: error.message || 'Could not load places.' });
     }
   },
 
-  loadNearbyPlaces: async ({ latitude, longitude, radiusKm = 20, category = 'all', silent = false } = {}) => {
+  loadNearbyPlaces: async ({ latitude, longitude, radiusKm = 15, category = 'all', silent = false } = {}) => {
     if (!silent) set({ isLoadingPlaces: true, placesError: '' });
     try {
       const loc = get().selectedLocation;
       const lat = latitude ?? loc.latitude;
       const lng = longitude ?? loc.longitude;
       const nearby = await fetchNearbyPlaces({ lat, lng, radiusKm, category });
-      set({ places: nearby, isLoadingPlaces: false, placesError: '' });
+      set({ places: nearby, hasLoadedPlaces: true, isLoadingPlaces: false, placesError: '' });
       return nearby;
     } catch (error) {
-      set({ isLoadingPlaces: false, placesError: error.message || 'Could not load nearby places.' });
+      set({ hasLoadedPlaces: true, isLoadingPlaces: false, placesError: error.message || 'Could not load nearby places.' });
       return [];
     }
   },
@@ -135,6 +136,17 @@ export const useAppStore = create((set, get) => ({
     } catch {
       // Non-fatal on background refresh
     }
+  },
+
+  addPlace: async (payload) => {
+    const newPlace = await createPlace(payload);
+    if (newPlace) {
+      set((state) => {
+        const filtered = state.places.filter((p) => p.id !== newPlace.id);
+        return { places: [newPlace, ...filtered] };
+      });
+    }
+    return newPlace;
   },
 
   toggleSavePlace: async (placeId) => {

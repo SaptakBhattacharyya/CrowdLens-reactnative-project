@@ -78,6 +78,13 @@ Lists places with optional filters: `?search=`, `?category=`, `?lat=`, `?lng=`, 
 Geospatial query using MongoDB `2dsphere` `$near`.
 - Query params: `lat` (required), `lng` (required), `radiusKm` (default `10`, max `50`), `category` (optional).
 
+### `POST /api/places` (Protected)
+Creates a new community place in the user's locality (or returns an existing match if the same name exists within 150 m).
+- Body: `{ name, category, address, latitude, longitude, description? }`
+
+### `GET /api/places/search-external` (Protected)
+Searches real places near `(lat, lng)` via OpenStreetMap Nominatim (`?q=&lat=&lng=`) so users can quickly import their local gym, market, or cafe.
+
 ### `GET /api/places/:id`
 Returns full details for a place (`?lat=` and `?lng=` optional for distance calculation).
 
