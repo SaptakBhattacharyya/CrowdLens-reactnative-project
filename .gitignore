@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+
+# Environment variables (NEVER commit secrets)
+.env
+.env.local
+.env.*.local
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native builds & EAS
+android/
+ios/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+
+# Metro & debugging
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# Logs & runtime
+logs/
+*.log
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.claude/
+*.swp

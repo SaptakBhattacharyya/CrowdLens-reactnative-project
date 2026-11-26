@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "CrowdLens",
+    "slug": "crowdlens",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "crowdlens",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F7F8F5",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.crowdlens.app"
+    },
+    "android": {
+      "package": "com.crowdlens.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#F7F8F5"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#F7F8F5"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "CrowdLens uses your location to show nearby places and live crowd conditions."
+        }
+      ],
+      "expo-secure-store",
+      "expo-notifications"
+    ]
+  }
+}
