@@ -18,7 +18,10 @@ function resolveBaseUrls() {
     }
   }
 
-  return { baseUrl: 'http://10.0.2.2:5000/api', socketUrl: 'http://10.0.2.2:5000' };
+  return {
+    baseUrl: 'https://crowdlens-reactnative-project.onrender.com/api',
+    socketUrl: 'https://crowdlens-reactnative-project.onrender.com',
+  };
 }
 
 const resolved = resolveBaseUrls();
@@ -26,7 +29,7 @@ const resolved = resolveBaseUrls();
 export const API_CONFIG = {
   baseUrl: resolved.baseUrl,
   socketUrl: resolved.socketUrl,
-  timeoutMs: 18000,
+  timeoutMs: 65000,
 };
 
 export const PLACE_CATEGORIES = [
