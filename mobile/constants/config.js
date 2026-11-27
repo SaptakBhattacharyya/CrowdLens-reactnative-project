@@ -1,21 +1,11 @@
-import Constants from 'expo-constants';
-
 export const APP_INFO = { name: 'CrowdLens', tagline: 'Know Before You Go.', version: '1.0.0' };
 
-// Resolve API host automatically for Expo Go on physical devices, or fall back to Android emulator localhost.
+// Use EXPO_PUBLIC_API_URL when overridden (e.g., local LAN backend), otherwise default to the live Render backend.
 function resolveBaseUrls() {
   if (process.env.EXPO_PUBLIC_API_URL) {
     const api = process.env.EXPO_PUBLIC_API_URL.replace(/\/$/, '');
     const socket = (process.env.EXPO_PUBLIC_SOCKET_URL || api.replace(/\/api$/, '')).replace(/\/$/, '');
     return { baseUrl: api, socketUrl: socket };
-  }
-
-  const hostUri = Constants.expoConfig?.hostUri || Constants.manifest2?.extra?.expoGo?.debuggerHost;
-  if (hostUri) {
-    const host = hostUri.split(':')[0];
-    if (host && host !== 'localhost' && host !== '127.0.0.1') {
-      return { baseUrl: `http://${host}:5000/api`, socketUrl: `http://${host}:5000` };
-    }
   }
 
   return {
