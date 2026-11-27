@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Link } from 'expo-router';
-import { ArrowRight, Lock, Mail, MapPin } from 'lucide-react-native';
+import { ArrowRight, Lock, Mail } from 'lucide-react-native';
 import AppScreen from '../../components/common/AppScreen';
 import FormInput from '../../components/common/FormInput';
 import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '../../constants/colors';
-import { APP_INFO } from '../../constants/config';
 import { useAuthStore } from '../../store/authStore';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -52,11 +51,7 @@ export default function LoginScreen() {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={styles.brandHeader}>
-            <View style={styles.logoBadge}>
-              <MapPin size={22} color={COLORS.accentText} strokeWidth={2} />
-            </View>
-            <Text style={styles.brandName}>{APP_INFO.name}</Text>
-            <Text style={styles.tagline}>{APP_INFO.tagline}</Text>
+            <Image source={require('../../assets/logo.png')} style={styles.logoImage} resizeMode="contain" />
           </View>
 
           <View style={styles.card}>
@@ -127,10 +122,8 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   scrollContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: SPACING.base, paddingVertical: SPACING.xl },
-  brandHeader: { marginBottom: SPACING.lg },
-  logoBadge: { width: 44, height: 44, borderRadius: RADIUS.md, backgroundColor: COLORS.accent, alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.md },
-  brandName: { fontSize: 24, fontWeight: '700', color: COLORS.textPrimary },
-  tagline: { marginTop: 2, fontSize: 14, color: COLORS.textSecondary },
+  brandHeader: { alignItems: 'center', marginBottom: SPACING.lg },
+  logoImage: { width: 136, height: 136, borderRadius: RADIUS.lg },
   card: { backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: COLORS.border, padding: SPACING.lg },
   subtitle: { marginTop: SPACING.xs, marginBottom: SPACING.lg, fontSize: 14, lineHeight: 20, color: COLORS.textSecondary },
   errorBanner: { backgroundColor: COLORS.errorBg, borderRadius: RADIUS.sm, padding: SPACING.md, marginBottom: SPACING.base },

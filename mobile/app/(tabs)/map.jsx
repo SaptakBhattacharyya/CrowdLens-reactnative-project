@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowRight, Clock, LocateFixed, MapPin, Navigation, Plus, RefreshCw, X } from 'lucide-react-native';
 import CrowdBadge from '../../components/common/CrowdBadge';
 import AddPlaceModal from '../../components/places/AddPlaceModal';
 import CategoryFilterBar from '../../components/places/CategoryFilterBar';
+import LeafletMap from '../../components/places/LeafletMap';
 import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '../../constants/colors';
 import { subscribeToPlaceUpdates } from '../../services/socketService';
 import { useAppStore } from '../../store/appStore';
@@ -115,22 +115,30 @@ export default function MapScreen() {
     ? calculateDistanceKm(selectedLocation.latitude, selectedLocation.longitude, selectedPlace.latitude, selectedPlace.longitude)
     : null;
 
+  const mapMarkers = useMemo(
+    () =>
+      visiblePlaces.map((place) => ({
+        id: place.id,
+        latitude: place.latitude,
+        longitude: place.longitude,
+        color: getCrowdMeta(place.currentCrowdStatus).color,
+      })),
+    [visiblePlaces]
+  );
+
   return (
     <View style={styles.container}>
-      <MapView
+      <LeafletMap
         ref={mapRef}
-        style={styles.map}
-        showsUserLocation={locationPermissionGranted}
-        showsMyLocationButton={false}
-        initialRegion={{
-          latitude: selectedLocation.latitude,
-          longitude: selectedLocation.longitude,
-          latitudeDelta: 0.035,
-          longitudeDelta: 0.035,
-        }}
-        onPress={() => setSelectedPlaceId(null)}
-        onLongPress={(e) => {
-          setDroppedCoords(e.nativeEvent.coordinate);
+        initialRegion={{ latitude: selectedLocation.latitude, longitude: selectedLocation.longitude }}
+        places={mapMarkers}
+        selectedPlaceId={selectedPlaceId}
+        showUserLocation={locationPermissionGranted}
+        userLocation={{ latitude: selectedLocation.latitude, longitude: selectedLocation.longitude }}
+        onMarkerPress={(id) => setSelectedPlaceId(id)}
+        onMapPress={() => setSelectedPlaceId(null)}
+        onLongPress={(coords) => {
+          setDroppedCoords(coords);
           setAddPlaceVisible(true);
         }}
         onRegionChangeComplete={(region) => {
@@ -142,26 +150,7 @@ export default function MapScreen() {
           );
           if (typeof movedKm === 'number' && movedKm > 0.8) setPendingRegion(region);
         }}
-      >
-        {visiblePlaces.map((place) => {
-          const meta = getCrowdMeta(place.currentCrowdStatus);
-          const isSelected = place.id === selectedPlaceId;
-
-          return (
-            <Marker
-              key={place.id}
-              coordinate={{ latitude: place.latitude, longitude: place.longitude }}
-              onPress={() => setSelectedPlaceId(place.id)}
-              anchor={{ x: 0.5, y: 0.5 }}
-              tracksViewChanges={false}
-            >
-              <View style={[styles.markerOuter, { backgroundColor: meta.color }, isSelected && styles.markerOuterSelected]}>
-                <View style={styles.markerInner} />
-              </View>
-            </Marker>
-          );
-        })}
-      </MapView>
+      />
 
       <View style={[styles.topOverlay, { paddingTop: insets.top + SPACING.sm }]}>
         <View style={styles.topRow}>
